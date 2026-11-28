@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scan pdfs/, ekstrak metadata + thumbnail halaman 1, tulis library.json.
+"""Scan pdfs/, ekstrak metadata + thumbnail + cuplikan teks, tulis library.json.
 
 Pemakaian: python scripts/build_library.py <folder_pdf> <folder_output>
 Butuh: pypdf (pip) dan pdftoppm (poppler-utils, sudah ada di runner GitHub).
@@ -35,12 +35,47 @@ def thumb(pdf: Path, dest: Path) -> bool:
         return True
 
 
+def added_date(pdf: Path) -> str:
+    """Tanggal file pertama kali di-commit (git). Fallback ke mtime file."""
+    try:
+        r = subprocess.run(
+            ["git", "log", "--diff-filter=A", "--format=%cs", "--", str(pdf)],
+            capture_output=True, text=True, timeout=20,
+        )
+        lines = [x for x in r.stdout.split() if x]
+        if lines:
+            return lines[-1]  # commit paling awal
+    except Exception:
+        pass
+    return datetime.fromtimestamp(pdf.stat().st_mtime, timezone.utc).strftime("%Y-%m-%d")
+
+
+def snippet(reader: PdfReader, limit: int = 220) -> str:
+    """Cuplikan prosa dari 3 halaman pertama (baris pendek = judul/nomor halaman, dibuang)."""
+    keep = []
+    for page in reader.pages[:3]:
+        try:
+            text = page.extract_text() or ""
+        except Exception:
+            continue
+        for line in text.splitlines():
+            line = re.sub(r"\s+", " ", line).strip()
+            if len(line) >= 40:
+                keep.append(line)
+        if sum(len(x) for x in keep) >= limit:
+            break
+    s = " ".join(keep).strip()
+    if len(s) < 40:
+        return ""
+    return s[:limit].rsplit(" ", 1)[0] + "…" if len(s) > limit else s
+
+
 books = []
 for pdf in sorted(src.rglob("*.pdf"), key=lambda p: str(p).lower()):
     rel = pdf.relative_to(src)
-    # subfolder pertama = kategori ("Umum" kalau PDF ada di root)
-    category = pretty(rel.parts[0]) if len(rel.parts) > 1 else "Umum"
-    title, author, pages = pretty(pdf.stem), "", 0
+    # semua subfolder = jalur kategori bertingkat ("Umum" kalau PDF ada di root)
+    cat_path = [pretty(x) for x in rel.parts[:-1]] or ["Umum"]
+    title, author, pages, desc = pretty(pdf.stem), "", 0, ""
     try:
         reader = PdfReader(str(pdf))
         pages = len(reader.pages)
@@ -53,19 +88,21 @@ for pdf in sorted(src.rglob("*.pdf"), key=lambda p: str(p).lower()):
         author = (meta.get("/Author") or "").strip()
         if author.lower() in ("anonymous", "unknown", "admin", "user", "author"):
             author = ""
+        desc = snippet(reader)
     except Exception as e:
         print(f"[warn] metadata gagal: {rel} ({e})", file=sys.stderr)
 
     slug = re.sub(r"[^a-z0-9]+", "-", str(rel.with_suffix("")).lower()).strip("-") or "buku"
     has_thumb = thumb(pdf, thumbs / f"{slug}.jpg")
-    st = pdf.stat()
     books.append({
         "title": title,
         "author": author,
-        "category": category,
+        "category": cat_path[0],
+        "path": cat_path,
+        "desc": desc,
         "pages": pages,
-        "size": st.st_size,
-        "added": datetime.fromtimestamp(st.st_mtime, timezone.utc).strftime("%Y-%m-%d"),
+        "size": pdf.stat().st_size,
+        "added": added_date(pdf),
         "file": "pdfs/" + rel.as_posix(),
         "thumb": f"thumbs/{slug}.jpg" if has_thumb else None,
     })
