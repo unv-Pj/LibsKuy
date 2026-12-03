@@ -243,4 +243,13 @@ for f in files:
                ensure_ascii=False, indent=1),
     encoding="utf-8",
 )
+# ringkasan kecil untuk badge README (shields.io dynamic badge)
+pdf_items = [b for b in books if not b.get("refs")]
+(out / "stats.json").write_text(json.dumps({
+    "books": len(pdf_items),
+    "refs": sum(b.get("count", 0) for b in books if b.get("refs")),
+    "categories": len({b["path"][0] for b in books}),
+    "size_mb": round(sum(b["size"] for b in books) / 1048576, 1),
+    "updated": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+}), encoding="utf-8")
 print(f"Selesai: {len(books)} item -> {out/'library.json'}")
