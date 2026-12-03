@@ -36,12 +36,3 @@ pdfs/
 Format yang dibaca: `.pdf` (buku) dan `.bib` (koleksi referensi).
 
 </details>
-
-<details>
-<summary>Catatan hak cipta</summary>
-
-<br>
-
-Koleksi ini dikurasi untuk keperluan belajar. Jika kamu pemegang hak cipta dari salah satu file dan ingin file tersebut dihapus, silakan buka [issue](../../issues) dan file akan segera diturunkan.
-
-</details>
