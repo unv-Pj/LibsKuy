@@ -18,21 +18,4 @@ Perpustakaan ebook digital. Cari, baca, atau unduh langsung dari browser.
 
 ---
 
-<details>
-<summary>Untuk pengelola</summary>
 
-<br>
-
-Buku disimpan di folder `pdfs/`. Nama subfolder menjadi kategori di web, dan setiap push ke `main` membangun ulang library secara otomatis lewat GitHub Actions.
-
-```
-pdfs/
-├── IT/
-│   └── Cybersecurity/
-│       └── Malware/
-└── Self Improvement/
-```
-
-Format yang dibaca: `.pdf` (buku) dan `.bib` (koleksi referensi).
-
-</details>
